@@ -42,7 +42,7 @@
 import udp from "@SignalRGB/udp";
 
 export function Name() { return "WIZ Interface"; }
-export function Version() { return "1.3.0"; }
+export function Version() { return "1.3.1"; }
 export function VendorId() { return 0x0; }
 export function ProductId() { return 0x0; }
 export function Type() { return "network"; }
@@ -802,27 +802,36 @@ export function Render() {
 // DEVICE SHUTDOWN
 // ============================================================
 
-// Sends one JSON command (for example setState) on the control socket.
-function wizSendCommand(payload) {
+const WIZ_SHUTDOWN_OFF_ATTEMPTS = 3;
+
+function wizSendShutdownOff() {
     if (
         !wizControlSocket ||
         !wizIsUsableDeviceAddress(controller.ip) ||
         Number(controller.port) !== WIZ_DEVICE_PORT
     ) {
-        return false;
+        device.log("[WIZ] Shutdown: could not send off; control socket or endpoint unavailable.");
+        return;
     }
 
-    try {
-        wizControlSocket.write(
-            JSON.stringify(payload),
-            controller.ip,
-            WIZ_DEVICE_PORT
-        );
-        return true;
-    } catch (err) {
-        device.log("[WIZ] Command failed: " + String(err));
-        return false;
+    const packet = JSON.stringify({ method: "setState", params: { state: false } });
+    let submitted = 0;
+
+    // Shutdown closes the socket before a reply can be handled.
+    // Repeat the same off command while the socket is still open.
+    for (let attempt = 0; attempt < WIZ_SHUTDOWN_OFF_ATTEMPTS; attempt++) {
+        try {
+            wizControlSocket.write(packet, controller.ip, WIZ_DEVICE_PORT);
+            submitted++;
+        } catch (err) {
+            device.log("[WIZ] Shutdown: off send failed: " + String(err));
+        }
     }
+
+    device.log(
+        "[WIZ] Shutdown: off datagrams submitted without confirmation: " +
+        submitted + "/" + WIZ_SHUTDOWN_OFF_ATTEMPTS + "."
+    );
 }
 
 // SystemSuspending is true when the PC goes to sleep, false otherwise
@@ -834,9 +843,7 @@ export function Shutdown(SystemSuspending) {
         : shutdownMode;
 
     if (mode === "Turn off" || (mode === "Shutdown Color" && SystemSuspending)) {
-        if (wizSendCommand({ method: "setState", params: { state: false } })) {
-            device.log("[WIZ] Shutdown: sent the off command.");
-        }
+        wizSendShutdownOff();
     } else if (mode === "Shutdown Color") {
         const frame = wizMakeFrame(
             device.createColorArray(shutdownColor, 1, "Inline"),

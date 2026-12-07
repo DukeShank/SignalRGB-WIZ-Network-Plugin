@@ -24,7 +24,7 @@ The existing plugin did not work with my WiZ Neo. This repository contains the f
 | SignalRGB | 2.5.86 |
 | Operating system | Windows 11 |
 | Network | 2.4 GHz Wi-Fi, same network as the PC |
-| Plugin version | 1.3.0 |
+| Plugin versions tested | 1.3.0 and 1.3.1 |
 
 Other WiZ models, firmware versions, SignalRGB versions and network setups may behave differently.
 
@@ -60,7 +60,7 @@ Only devices whose module name contains `RGB` are added to SignalRGB. Other WiZ 
 
 If the control socket cannot be opened, the plugin retries every 2 seconds.
 
-**Shutdown:** depending on **On Exit or Sleep**, the plugin sends nothing, a `setState` off command, or the **Shutdown Color** with `setPilot`. With **Shutdown Color**, the bulb is turned off instead when the PC goes to sleep.
+**Shutdown:** depending on **On Exit or Sleep**, the plugin sends nothing, submits the `setState` off command three times, or sends the **Shutdown Color** with `setPilot`. With **Shutdown Color**, the bulb is turned off instead when the PC goes to sleep.
 
 ## Settings
 
@@ -78,6 +78,12 @@ All settings are per device, in the bulb's device settings in SignalRGB.
 | Shutdown Color | `#ffb46b` | any colour | Colour sent at 100% brightness when SignalRGB exits, if **On Exit or Sleep** is **Shutdown Color**. |
 
 ## Status
+
+**Verified with 1.3.1** on the tested configuration above:
+
+- The WiZ Neo acknowledged live color updates from the local plugin in SignalRGB 2.5.86.
+- Turning streaming off and back on switched the Home Assistant monitor backlight as expected.
+- Mocked socket checks verified three off sends before socket close and continued attempts after a send threw.
 
 **Verified with 1.3.0** on the tested configuration above:
 - Discovery, device creation, RGB colour, dimming and continuous updates.
@@ -98,7 +104,7 @@ All settings are per device, in the bulb's device settings in SignalRGB.
 - Discovery uses UDP broadcast plus direct probes of known IP addresses. It may fail on networks with client isolation or VLANs, or on PCs with several network adapters. There is no manual IP entry.
 - A device that stops answering discovery is shown as not responding, but it is not removed automatically.
 - Multiple bulbs, and device removal or reconnection, have not been tested.
-- Shutdown commands are single UDP packets without confirmation; if a packet is lost, the bulb keeps its last colour.
+- Since 1.3.1, shutdown sends three copies of the off command before closing the UDP socket. The shutdown colour still uses one packet. The bulb state is unconfirmed in both cases.
 
 ## Troubleshooting
 
